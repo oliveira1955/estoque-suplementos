@@ -41,6 +41,23 @@ JAVA_HOME=/tmp/portfolio-toolchain/jdk-21.0.13+9 ./mvnw spring-boot:run
 
 Para uso permanente, instale um JDK 21. O projeto não depende de `/tmp`.
 
+## Demonstração com dados fictícios
+
+Use um banco local separado para carregar a demonstração:
+
+```bash
+SPRING_DATASOURCE_URL='jdbc:h2:file:./data/estoque-demo;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH' \
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--app.demo-data=true
+```
+
+| Usuário | Senha local | Perfil |
+| --- | --- | --- |
+| `admin` | `admin-local-123` | Marina Nogueira · Administradora |
+| `gerente` | `gerente-demo-2026` | Rafael Monteiro · Gerente |
+| `vendedor` | `vendedor-local-123` | Bianca Torres · Vendedora |
+
+**Meu perfil** mostra os dados da conta atual. **Acessos**, exclusivo do administrador, mostra a equipe. A carga inclui 18 itens de catálogo, 15 compras e 15 clientes com pontos. Retratos e cadastros são fictícios, e os códigos com prefixo `DEMO-` são para testes de caixa. A carga só roda com o perfil `dev` e a opção explícita, uma vez por banco. O banco local padrão permanece em `./data/estoque`.
+
 ## PostgreSQL e Docker
 
 ```bash
@@ -57,7 +74,7 @@ ADMIN_PASSWORD e SELLER_PASSWORD só cadastram usuários ausentes; alterar a var
 
 ## Atualização dos dados existentes
 
-Flyway aplica as migrações pendentes ao iniciar. A V2 preserva produtos, lotes, custos, vendas, usuários e saldos existentes e prepara vendas antigas para devoluções. Os pontos anteriores recebem validade de 365 dias a partir da migração. A V3 acrescenta o vínculo entre venda original, devolução e venda de reposição.
+Flyway aplica as migrações pendentes ao iniciar. A V2 preserva produtos, lotes, custos, vendas, usuários e saldos existentes e prepara vendas antigas para devoluções. Os pontos anteriores recebem validade de 365 dias a partir da migração. A V3 acrescenta o vínculo entre venda original, devolução e venda de reposição. A V4 adiciona os dados de perfil da equipe.
 
 Antes de atualizar uma instalação operacional, faça backup com a aplicação parada e valide a restauração. Não edite migrations já aplicadas. A atualização de dados da V1 até a versão atual é coberta por teste em H2 e PostgreSQL.
 

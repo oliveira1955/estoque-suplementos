@@ -9,3 +9,16 @@
 #exchange-lines .form-row{align-items:end;margin-bottom:10px}
 #exchange-lines .form-row:only-child button{display:none}
 #exchange-add{margin-bottom:10px}
+
+.identity .profile-trigger{display:flex;align-items:center;flex:1;min-width:0;gap:10px;padding:6px 4px;color:var(--ink);text-align:left}
+.profile-trigger strong{display:block;font-size:12px;overflow-wrap:anywhere}
+.profile-trigger:hover{background:var(--soft)}
+.staff-avatar{display:grid;flex:0 0 auto;place-items:center;width:38px;height:38px;overflow:hidden;border-radius:50%;background:var(--soft);color:var(--green);font-weight:700}
+.staff-avatar img{width:100%;height:100%;object-fit:cover}
+.staff-identity{display:flex;align-items:center;gap:12px}
+.profile-card .staff-avatar{width:72px;height:72px;font-size:23px}
+.profile-card .staff-identity strong{font-size:20px}
+.profile-card .staff-identity small{display:block;margin-top:4px;color:var(--muted)}
+.profile-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:16px;margin:20px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.profile-details dt{color:var(--muted);font-size:12px}
+.profile-details dd{margin:4px 0 0;overflow-wrap:anywhere}

@@ -10,7 +10,7 @@ let marketRewards = [], selectedReward = '';
 let selectedCustomer = '', selectedPayment = 'PIX', productQuery = '', posQuery = '';
 let csrf, me, stream, page = 'dashboard', products = [], customers = [], cart = new Map(), requestKey = crypto.randomUUID();
 let period = 'month', customFrom, customTo, dashboardData, renderVersion = 0, busy = false, refreshTimer;
-const titles = {dashboard:'Visão geral',pos:'Nova venda',products:'Produtos e estoque',sales:'Vendas',customers:'Clientes e fidelidade',movements:'Movimentações',users:'Acessos'};
+const titles = {dashboard:'Visão geral',pos:'Nova venda',products:'Produtos e estoque',sales:'Vendas',customers:'Clientes e fidelidade',movements:'Movimentações',users:'Acessos',profile:'Meu perfil'};
 async function token() { csrf = await (await fetch('/api/csrf')).json(); }
 async function api(path, options = {}) {
  const headers = {...options.headers};
@@ -32,7 +32,9 @@ async function start() {
  await token();
  try{me=await api('/me');}catch{return;}
  $('#login-screen').hidden=true;$('#app').hidden=false;
- $('#username').textContent=me.username;$('#avatar').textContent=me.username[0].toUpperCase();$('#role').textContent=me.owner?'Administrador':me.admin?'Gerente':'Vendedor';
+ $('#username').textContent=me.profile.name;
+ $('#avatar').innerHTML=avatarContent(me.profile);
+ $('#role').textContent=roleLabel(me.profile.role);
  document.querySelectorAll('[data-admin]').forEach(e=>e.hidden=!me.admin);document.querySelectorAll('[data-owner]').forEach(e=>e.hidden=!me.owner);
  $('#dev-banner').hidden=!me.development;
  $('#today-label').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
@@ -54,7 +56,7 @@ function connect() {
  stream.onerror=()=>{$('#connection').textContent='Reconectando estoque…';};
 }
 function scheduleRefresh(){clearTimeout(refreshTimer);refreshTimer=setTimeout(async()=>{
- if(!me || busy || $('#modal').open)return;
+ if(!me || busy || $('#modal').open || page==='profile' || page==='users')return;
  if(document.activeElement?.matches('input,select')){scheduleRefresh();return;}
  try{await render();}catch(e){toast(e.message);}
 },200);}
@@ -62,6 +64,15 @@ function scheduleRefresh(){clearTimeout(refreshTimer);refreshTimer=setTimeout(as
 document.addEventListener('visibilitychange',()=>{if(!document.hidden && me)scheduleRefresh();});
 async function navigate(next) {page=next;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#breadcrumb').textContent=titles[page];await render();}
 document.querySelectorAll('nav button').forEach(button=>button.addEventListener('click',()=>navigate(button.dataset.page).catch(e=>toast(e.message))));
+document.querySelectorAll('[data-profile-page]').forEach(button=>button.addEventListener('click',()=>navigate('profile').catch(e=>toast(e.message))));
+function roleLabel(role){return {ADMIN:'Administrador',MANAGER:'Gerente',SELLER:'Vendedor'}[role] || role;}
+function avatarContent(profile){
+ if(profile.avatar)return `<img src="${esc(profile.avatar)}" alt="" width="80" height="80">`;
+ return esc(profile.name.trim().split(/\s+/).slice(0,2).map(part=>part[0].toUpperCase()).join(''));
+}
+function profileIdentity(profile){
+ return `<div class="staff-identity"><span class="staff-avatar" aria-hidden="true">${avatarContent(profile)}</span><div><strong>${esc(profile.name)}</strong><small>@${esc(profile.username)}</small></div></div>`;
+}
 function heading(title, subtitle, actions='') {return `<div class="page-heading"><div><p class="eyebrow">${page==='dashboard'?'SEU NEGÓCIO EM NÚMEROS':'GESTÃO DA LOJA'}</p><h1>${title}</h1><p>${subtitle}</p></div><div class="heading-actions">${actions}</div></div>`;}
 function empty(text) {return `<div class="empty">${text}</div>`;}
 function productName(p){return `<div class="product-cell"><span class="product-symbol">${esc(p.brand?.slice(0,1)||'S')}</span><div><strong>${esc(p.name)}</strong><small>${esc(p.brand)} · ${esc(p.variant)}</small></div></div>`;}
@@ -101,9 +112,22 @@ async function render(){
   const movements=await api('/movements');
   html=heading('Cada unidade tem uma história.','Últimas 200 movimentações de entrada, venda, ajuste e estorno.');
   html+=`<section class="card">${movements.length?table(['Produto / lote','Movimentação','Quantidade','Responsável','Data'],movements.map(m=>`<tr><td><strong>${esc(m.name)}</strong><small>${esc(m.code)}</small></td><td>${esc(m.reason)}</td><td><span class="badge ${m.quantity<0?'warn':''}">${m.quantity>0?'+':''}${number(m.quantity)}</span></td><td>${esc(m.actor)}</td><td>${date(m.created_at)}</td></tr>`)):empty('As movimentações aparecem aqui assim que você receber ou vender produtos.')}</section>`;
+ }else if(page==='profile'){
+  const profile=me.profile;
+  html=heading('Meu perfil','Confira seus dados e o nível de acesso à loja.');
+  html+=`<section class="card profile-card">${profileIdentity(profile)}
+   <dl class="profile-details">
+    <div><dt>Perfil de acesso</dt><dd>${esc(roleLabel(profile.role))}</dd></div>
+    <div><dt>Área</dt><dd>${esc(profile.department||'Não informada')}</dd></div>
+    <div><dt>E-mail</dt><dd>${esc(profile.email||'Não informado')}</dd></div>
+   </dl></section>`;
  }else if(page==='users'){
-  html=heading('Cada pessoa, seu acesso.','Crie contas individuais para acompanhar quem fez cada operação.','<button class="primary" data-action="user">＋ Novo acesso</button>');
-  html+=`<section class="card"><h3>Administrador</h3><p class="note">Gerencia produtos, lotes, ajustes, cancelamentos e contas. Visualiza custos, margens e todas as vendas.</p><h3>Gerente</h3><p class="note">Gerencia operação, regras, relatórios, caixa e devoluções. A criação de acessos fica restrita ao administrador.</p><h3>Vendedor</h3><p class="note">Consulta disponibilidade, cadastra clientes, conclui vendas e acompanha as próprias vendas. Não acessa custos, margens ou cancelamentos.</p><p class="note">Nesta primeira versão, os acessos são criados aqui; recuperação de senha e desativação de contas entram na próxima etapa.</p></section>`;
+  const staff=await api('/users');
+  html=heading('Equipe e acessos','Consulte as contas da loja e cadastre acessos individuais.','<button class="primary" data-action="user">＋ Novo acesso</button>');
+  html+=`<section class="card">${table(['Pessoa / usuário','Perfil','Área','E-mail','Situação'],staff.map(profile=>`<tr>
+   <td>${profileIdentity(profile)}</td><td>${esc(roleLabel(profile.role))}</td><td>${esc(profile.department||'—')}</td>
+   <td>${esc(profile.email||'—')}</td><td><span class="badge ${profile.enabled?'':'bad'}">${profile.enabled?'Ativo':'Inativo'}</span></td></tr>`))}</section>`;
+  html+=`<section class="card"><h3>Administrador</h3><p class="note">Gerencia produtos, lotes, ajustes, cancelamentos e contas. Visualiza custos, margens e todas as vendas.</p><h3>Gerente</h3><p class="note">Gerencia operação, regras, relatórios, caixa e devoluções. A criação de acessos fica restrita ao administrador.</p><h3>Vendedor</h3><p class="note">Consulta disponibilidade, cadastra clientes, conclui vendas e acompanha as próprias vendas.</p></section>`;
  }else if(Object.hasOwn(marketTitles,page)){html=await renderMarket();}
  if(version!==renderVersion || active!==page || !me)return;
  $('#page-content').innerHTML=html;if(page==='pos')renderCart();bindPage();bindMarket();
@@ -161,7 +185,9 @@ async function action(name){
   const suppliers=await api('/suppliers');openModal('Entrada de lote',`<label>Produto<select name="productId">${productOptions()}</select></label>`+`<label>Fornecedor do lote<select name="supplierId"><option value="">Usar fornecedor do produto</option>${options(suppliers,s=>s.name)}</select></label>`+field('Código do lote','code','text','maxlength="80"')+`<div class="form-row">${field('Validade','expiresOn','date',`min="${iso(new Date(Date.now()+86400000))}"`)}${field('Quantidade','quantity','number','min="1" max="1000000" step="1"')}</div>`+field('Custo unitário (R$)','unitCost','number','min="0" max="999999.99" step="0.01"'),f=>api('/receipts',{method:'POST',body:{...f,quantity:Number(f.quantity),unitCost:Number(f.unitCost),supplierId:f.supplierId||null}}));
  }
  if(name==='customer'){const referrers=await api('/customers');openModal('Novo cliente',`<p class="note">Cadastro opcional para fidelidade. Informe ao cliente a finalidade do uso do CPF. O CPF aparece mascarado nas consultas.</p>`+field('Nome','name','text','maxlength="150"')+field('CPF','cpf','text','inputmode="numeric" maxlength="14"')+optional('Contato (opcional)','contact','text','maxlength="160"')+check('Cliente autorizou lembretes de recompra','contactConsent')+`<label>Indicado por (opcional)<select name="referrerId"><option value="">Sem indicação</option>${options(referrers,c=>c.name)}</select></label>`,async f=>{const customer=await api('/customers',{method:'POST',body:{...f,contactConsent:f.contactConsent==='on',referrerId:f.referrerId||null}});if(page==='pos'){customers=await api('/customers');renderCart();$('#sale-customer').value=customer.id;selectedCustomer=customer.id;requestKey=crypto.randomUUID();}});}
- if(name==='user')openModal('Novo acesso',field('Usuário','username','text','pattern="[a-zA-Z0-9._-]{3,60}" autocomplete="off"')+field('Senha (12 a 72 caracteres)','password','password','minlength="12" maxlength="72" autocomplete="new-password"')+'<label>Perfil<select name="role"><option value="SELLER">Vendedor</option><option value="MANAGER">Gerente</option><option value="ADMIN">Administrador</option></select></label>',f=>api('/users',{method:'POST',body:f}));
+ if(name==='user')openModal('Novo acesso',field('Nome completo','name','text','maxlength="120" autocomplete="off"')+
+  optional('E-mail','email','email','maxlength="160" autocomplete="off"')+
+  optional('Área','department','text','maxlength="100"')+field('Usuário','username','text','pattern="[a-zA-Z0-9._-]{3,60}" autocomplete="off"')+field('Senha (12 a 72 caracteres)','password','password','minlength="12" maxlength="72" autocomplete="new-password"')+'<label>Perfil<select name="role"><option value="SELLER">Vendedor</option><option value="MANAGER">Gerente</option><option value="ADMIN">Administrador</option></select></label>',f=>api('/users',{method:'POST',body:f}));
  if(name==='adjust'){
   const lots=await api('/lots');if(!lots.length)return toast('Registre um lote primeiro.');
   openModal('Ajustar estoque',`<p class="note">Use para perdas e correções de contagem. A quantidade é somada ao saldo atual. Ex.: −2 para remover duas unidades.</p><label>Lote<select name="lotId">${lots.map(l=>`<option value="${l.id}">${esc(l.name)} · ${esc(l.code)} (${l.quantity} un.)</option>`).join('')}</select></label>`+field('Quantidade de ajuste','quantity','number','min="-1000000" max="1000000" step="1"')+'<label>Tipo<select name="kind"><option value="COUNT">Correção de contagem</option><option value="LOSS">Perda</option><option value="DAMAGE">Avaria</option><option value="SAMPLE">Amostra</option><option value="RETURN">Devolução de entrada</option><option value="EXPIRED">Vencimento</option></select></label>'+field('Motivo','reason','text','minlength="5" maxlength="120"'),f=>api('/adjustments',{method:'POST',body:{...f,quantity:Number(f.quantity)}}));

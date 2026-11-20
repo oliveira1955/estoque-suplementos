@@ -4,7 +4,7 @@ Autenticação por sessão. Primeiro `GET /api/csrf`; envie o token retornado no
 
 | Método / caminho | Acesso | Função |
 | --- | --- | --- |
-| GET /api/me | Autenticado | Conta, perfil e proporção dos pontos |
+| GET /api/me | Autenticado | Conta atual, nome, área, e-mail, foto, papel e proporção dos pontos |
 | GET /api/products | Autenticado | Catálogo, preço e saldo válido; sem custo |
 | POST /api/products | ADMIN | Criar produto |
 | GET /api/lots | ADMIN | Lotes e custos |
@@ -17,7 +17,8 @@ Autenticação por sessão. Primeiro `GET /api/csrf`; envie o token retornado no
 | POST /api/sales/{id}/cancel | ADMIN | Cancelar e devolver itens/pontos |
 | GET /api/movements | ADMIN | Últimas 200 movimentações |
 | GET /api/dashboard?from=AAAA-MM-DD&to=AAAA-MM-DD | ADMIN | Indicadores e série diária |
-| POST /api/users | ADMIN | Criar conta individual |
+| GET /api/users | ADMIN | Consultar perfis da equipe sem credenciais |
+| POST /api/users | ADMIN | Criar conta individual com dados do perfil |
 | GET /api/events | Autenticado | SSE: ready, stock e heartbeat |
 | GET /actuator/health | Público | Saúde, sem detalhes internos |
 
@@ -52,10 +53,10 @@ Pagamento: PIX, CASH, CREDIT ou DEBIT. O preço e o custo são calculados no ser
 
 ```json
 // POST /api/users
-{"username":"vendedor.nome","password":"SENHA_COM_12_A_72_CARACTERES","role":"SELLER"}
+{"username":"vendedor.nome","password":"SENHA_COM_12_A_72_CARACTERES","role":"SELLER","name":"Nome da pessoa","email":"vendas@example.com","department":"Vendas"}
 ```
 
-Roles: ADMIN ou SELLER. Sucesso de criação: 201. Ajuste/cancelamento: 204. Erros de negócio/validação: 400; sessão ausente: 401; permissão/CSRF: 403; ausente: 404; conflito de estoque/duplicidade: 409. Erros da API de negócio usam `message`, e validação pode incluir `fields`. Não exponha mensagens SQL ou pilhas de erro ao cliente.
+Papéis: ADMIN, MANAGER ou SELLER. Nome, e-mail e área são opcionais na API para preservar clientes existentes. Sucesso de criação: 201. Ajuste/cancelamento: 204. Erros de negócio/validação: 400; sessão ausente: 401; permissão/CSRF: 403; ausente: 404; conflito de estoque/duplicidade: 409. Erros da API de negócio usam `message`, e validação pode incluir `fields`. Não exponha mensagens SQL ou pilhas de erro ao cliente.
 
 Esta documentação é textual; Swagger/OpenAPI automatizado ainda não foi integrado.
 

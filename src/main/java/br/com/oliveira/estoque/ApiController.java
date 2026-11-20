@@ -7,9 +7,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.JdbcUserDetailsManager;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -19,17 +16,16 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 class ApiController {
  private final StockService stock;
  private final StockEvents events;
- private final JdbcUserDetailsManager users;
- private final PasswordEncoder encoder;
+ private final StaffService staff;
  private final String profile;
  private final StoreData data;
- ApiController(StockService stock,StockEvents events,JdbcUserDetailsManager users,PasswordEncoder encoder,
+ ApiController(StockService stock,StockEvents events,StaffService staff,
   @Value("${spring.profiles.active:dev}") String profile,StoreData data) {
-  this.stock=stock;this.events=events;this.users=users;this.encoder=encoder;this.profile=profile;this.data=data;
+  this.stock=stock;this.events=events;this.staff=staff;this.profile=profile;this.data=data;
  }
  @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token) {return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
- @GetMapping("/me") Map<String,Object> me(Authentication auth,@Value("${app.points-per-real}") java.math.BigDecimal rate) {
-  return Map.of("username",auth.getName(),"admin",isAdmin(auth),"owner",auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_ADMIN")),"points_per_real",data.settings().get("points_rate"),"development",profile.contains("dev"));
+ @GetMapping("/me") Map<String,Object> me(Authentication auth) {
+  return Map.of("username",auth.getName(),"admin",isAdmin(auth),"owner",auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_ADMIN")),"points_per_real",data.settings().get("points_rate"),"development",profile.contains("dev"),"profile",staff.profile(auth.getName()));
  }
  boolean isAdmin(Authentication auth) {return auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")||a.getAuthority().equals("ROLE_MANAGER"));}
  @GetMapping("/products") Object products() {return stock.products();}
@@ -52,9 +48,8 @@ class ApiController {
  @GetMapping("/dashboard") @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
  Object dashboard(@RequestParam LocalDate from,@RequestParam LocalDate to) {return stock.dashboard(from,to);}
  @GetMapping(value="/events",produces="text/event-stream") SseEmitter events() {return events.subscribe();}
+ @GetMapping("/users") @PreAuthorize("hasRole('ADMIN')")
+ List<StaffService.Profile> users() {return staff.profiles();}
  @PostMapping("/users") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasRole('ADMIN')")
- void user(@Valid @RequestBody Requests.User request) {
-  if(users.userExists(request.username())) throw BusinessException.conflict("Esse usuário já existe.");
-  users.createUser(User.withUsername(request.username()).password(encoder.encode(request.password())).roles(request.role()).build());
- }
+ void user(@Valid @RequestBody Requests.User request) {staff.create(request);}
 }

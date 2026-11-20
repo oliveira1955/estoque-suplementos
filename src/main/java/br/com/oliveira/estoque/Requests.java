@@ -28,7 +28,8 @@ final class Requests {
   Sale(UUID requestKey,UUID customerId,String paymentMethod,List<Line> items){this(requestKey,customerId,paymentMethod,items,null);}
  }
  record User(@NotBlank @Pattern(regexp="[a-zA-Z0-9._-]{3,60}") String username,
-  @NotBlank @Size(min=12,max=72) String password, @NotBlank @Pattern(regexp="ADMIN|MANAGER|SELLER") String role) {}
+  @NotBlank @Size(min=12,max=72) String password, @NotBlank @Pattern(regexp="ADMIN|MANAGER|SELLER") String role,
+  @Size(max=120) String name,@Email @Size(max=160) String email,@Size(max=100) String department) {}
  record Adjustment(@NotNull UUID lotId, @Min(-1000000) @Max(1000000) int quantity,
   @NotBlank @Size(min=5,max=120) String reason,
   @Pattern(regexp="COUNT|LOSS|DAMAGE|SAMPLE|RETURN|EXPIRED") String kind) {

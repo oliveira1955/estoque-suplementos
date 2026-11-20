@@ -1,6 +1,7 @@
 package br.com.oliveira.estoque;
 
 import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
@@ -19,7 +20,7 @@ class SecurityConfig {
  @Bean PasswordEncoder encoder() { return new BCryptPasswordEncoder(); }
  @Bean JdbcUserDetailsManager users(DataSource ds) { return new JdbcUserDetailsManager(ds); }
  @Bean ApplicationRunner bootstrap(JdbcUserDetailsManager users, PasswordEncoder encoder,
-  @Value("${app.admin-password}") String admin, @Value("${app.seller-password}") String seller,StoreData data,@Value("${app.points-per-real}") java.math.BigDecimal rate) {
+  @Value("${app.admin-password}") String admin, @Value("${app.seller-password}") String seller,StoreData data,ObjectProvider<DemoData> demo,@Value("${app.points-per-real}") java.math.BigDecimal rate) {
   return args -> {
    data.db.update("UPDATE shop_settings SET points_rate=?,initialized=TRUE WHERE initialized=FALSE",rate);
    if (!users.userExists("admin")) {
@@ -30,6 +31,7 @@ class SecurityConfig {
     if (seller.length() < 12) throw new IllegalStateException("SELLER_PASSWORD deve ter pelo menos 12 caracteres.");
     users.createUser(User.withUsername("vendedor").password(encoder.encode(seller)).roles("SELLER").build());
    }
+   demo.ifAvailable(DemoData::seed);
   };
  }
  @Bean SecurityFilterChain security(HttpSecurity http) throws Exception {
