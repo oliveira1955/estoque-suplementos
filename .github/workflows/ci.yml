@@ -1,0 +1,49 @@
+name: Java CI
+on: [push, pull_request]
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: estoque_test
+          POSTGRES_USER: estoque
+          POSTGRES_PASSWORD: test-only-password
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U estoque -d estoque_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Testes H2
+        run: ./mvnw --batch-mode test
+      - name: Testes PostgreSQL e empacotamento
+        run: ./mvnw --batch-mode verify
+        env:
+          TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/estoque_test
+          TEST_DATABASE_USER: estoque
+          TEST_DATABASE_PASSWORD: test-only-password
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Interface com banco temporário
+        env:
+          SPRING_DATASOURCE_URL: 'jdbc:h2:mem:ciui;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH'
+          CHROME_PATH: /opt/google/chrome/chrome
+        run: |
+          java -jar target/estoque-suplementos-0.0.1-SNAPSHOT.jar > "$RUNNER_TEMP/essencial.log" 2>&1 &
+          printf '%s' "$!" > "$RUNNER_TEMP/essencial.pid"
+          curl --fail --silent --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8080/actuator/health
+          npm run test:e2e
+      - name: Encerrar aplicação de teste
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/essencial.pid" ]; then kill -TERM "$(cat "$RUNNER_TEMP/essencial.pid")" || true; fi

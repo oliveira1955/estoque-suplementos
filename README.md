@@ -1,0 +1,94 @@
+# Essencial — estoque e fidelidade para suplementos
+
+Aplicação Java 21 / Spring Boot para reduzir perdas por validade, repor cada variação e acompanhar a recompra com margem. **Essencial é uma marca provisória**; a identidade pode ser substituída depois.
+
+## Funcionalidades
+
+- Variações por SKU/código de barras, marca, categoria, sabor, peso, apresentação e fornecedor.
+- Lotes, custo e validade, saída FEFO, alertas 90/60/30 configuráveis e bloqueio por vencimento.
+- Contagem física, ajustes classificados, sugestão de reposição por demanda/prazo e kits com baixa dos componentes.
+- Venda por leitor em modo teclado, pagamento registrado e estoque compartilhado via SSE.
+- Clientes CPF, pontos por produto/categoria, validade, extrato e cartão digital por link/QR Code.
+- Resgate em desconto, produto ou brinde, limites e margem mínima; estornos e devoluções parciais com rastreabilidade.
+- Indicação premiada, campanhas de pontos com piso de margem e lembretes internos mediante autorização.
+- Caixa por operador, conferência e fechamento, perfis vendedor/gerente/administrador e auditoria.
+- Indicadores de margem, faturamento, perdas, pontos, reposição e frequência de compra.
+
+As regras detalhadas, limites e localização de cada função estão no [guia de funcionalidades](docs/funcionalidades.md).
+
+## Executar localmente
+
+Com JDK 21 configurado:
+
+```bash
+./mvnw spring-boot:run
+```
+
+Abra <http://localhost:8080>. O Maven Wrapper baixa o Maven. O perfil padrão `dev` usa H2 persistente em `./data/estoque`.
+
+| Usuário local | Senha local | Perfil |
+| --- | --- | --- |
+| admin | admin-local-123 | Administrador |
+| vendedor | vendedor-local-123 | Vendedor |
+
+Gerentes e outros usuários individuais são criados em **Acessos**, por um administrador. Use apenas dados fictícios no perfil dev. Para reiniciar a demonstração, pare a aplicação e remova `data/` (apaga os dados locais).
+
+Nesta máquina foi preparado um JDK temporário. Enquanto existir:
+
+```bash
+JAVA_HOME=/tmp/portfolio-toolchain/jdk-21.0.13+9 ./mvnw spring-boot:run
+```
+
+Para uso permanente, instale um JDK 21. O projeto não depende de `/tmp`.
+
+## PostgreSQL e Docker
+
+```bash
+cp .env.example .env
+# Preencha DB_PASSWORD e ADMIN_PASSWORD (pelo menos 12 caracteres).
+docker compose up --build
+```
+
+O Compose usa PostgreSQL 16, volume persistente e perfil `prod`. Somente o administrador é criado inicialmente. O banco não publica porta; a aplicação fica em `127.0.0.1:8080`.
+
+COOKIE_SECURE=false permite testar HTTP local. Em produção, use HTTPS e COOKIE_SECURE=true. Configure PUBLIC_ORIGIN com a URL HTTPS pública para o QR Code funcionar no celular do cliente; localhost só funciona na própria máquina.
+
+ADMIN_PASSWORD e SELLER_PASSWORD só cadastram usuários ausentes; alterar a variável não troca senhas já persistidas. POINTS_PER_REAL inicializa a regra geral uma vez; depois use **Programa de fidelidade**.
+
+## Atualização dos dados existentes
+
+Flyway aplica V2 sobre V1 ao iniciar. Os produtos, lotes, custos, vendas, usuários e saldos existentes são preservados. Vendas antigas recebem linhas comerciais e créditos rastreáveis para permitir devoluções. Os pontos anteriores recebem validade de 365 dias a partir da migração; a migração não retroage expiração sobre o histórico.
+
+Antes de atualizar uma instalação operacional, faça backup com a aplicação parada e valide a restauração. Não edite migrations já aplicadas. A migração V1 → V2 é coberta por teste em H2 e PostgreSQL.
+
+## Testes
+
+```bash
+./mvnw verify
+```
+
+Usa H2 isolado. Para testar em um PostgreSQL dedicado:
+
+```bash
+TEST_DATABASE_URL=jdbc:postgresql://localhost:5432/estoque_test \
+TEST_DATABASE_USER=estoque TEST_DATABASE_PASSWORD=sua_senha ./mvnw verify
+```
+
+**Nunca use o banco operacional nesses testes:** a suíte limpa as tabelas de negócio do banco de teste.
+
+Interface, com Node 20+ e Chrome disponíveis, contra uma instância dev isolada com banco temporário:
+
+```bash
+npm ci --ignore-scripts
+CHROME_PATH=/opt/google/chrome/chrome npm run test:e2e
+```
+
+E2E_URL permite outra origem. A suíte cria dados fictícios e deve rodar somente na instância isolada. O teste percorre kit, scanner, resgate, cartão público, devolução, caixa, relatórios e mobile; simula perda de resposta em venda/devolução e recuperação sem duplicação. JavaScript da aplicação não exige Node para funcionar.
+
+O workflow CI está configurado para H2, PostgreSQL e testes de interface. Docker e a execução hospedada no GitHub Actions não foram verificados nesta máquina; os testes locais usam Java, PostgreSQL 16 e Chrome.
+
+## Base técnica e limites
+
+Java 21, Spring Boot 4.0.9, Spring Security (sessão/CSRF/BCrypt), JDBC, PostgreSQL, Flyway, BigDecimal/NUMERIC, SSE, ZXing para QR e interface HTML/CSS/JS na mesma origem. Veja [arquitetura](docs/arquitetura.md), [API](docs/api.md), [validação](docs/validacao.md) e [próximas etapas](docs/proximas-etapas.md).
+
+Esta versão atende a uma loja e uma instância da aplicação. Não integra emissão fiscal nem cobrança/estorno em operadoras, e não envia mensagens externas. A implantação operacional ainda exige homologação com os donos, HTTPS, backups, gestão de senhas e preparação dos dados pessoais.
