@@ -15,7 +15,8 @@ import com.google.zxing.client.j2se.MatrixToImageWriter;
 @RequestMapping("/api")
 class MarketController {
  final StoreData d;final CatalogService catalog;final LoyaltyService loyalty;final SalesService sales;final CashService cash;final InsightsService insights;final StockEvents events;
- MarketController(StoreData d,CatalogService catalog,LoyaltyService loyalty,SalesService sales,CashService cash,InsightsService insights,StockEvents events){this.d=d;this.catalog=catalog;this.loyalty=loyalty;this.sales=sales;this.cash=cash;this.insights=insights;this.events=events;}
+ final ExchangeService exchanges;
+ MarketController(StoreData d,CatalogService catalog,LoyaltyService loyalty,SalesService sales,CashService cash,InsightsService insights,StockEvents events,ExchangeService exchanges){this.d=d;this.catalog=catalog;this.loyalty=loyalty;this.sales=sales;this.cash=cash;this.insights=insights;this.events=events;this.exchanges=exchanges;}
  boolean manager(Authentication a){return a.getAuthorities().stream().anyMatch(r->r.getAuthority().equals("ROLE_ADMIN")||r.getAuthority().equals("ROLE_MANAGER"));}
  @GetMapping("/settings") Object settings(){return d.settings();}
  @PutMapping("/settings") @PreAuthorize("hasAnyRole('ADMIN','MANAGER')") void settings(@Valid @RequestBody MarketRequests.Settings r,Authentication a){catalog.settings(r,a.getName());}
@@ -40,8 +41,18 @@ class MarketController {
   loyalty.publicCard(token);var out=new java.io.ByteArrayOutputStream();var matrix=new QRCodeWriter().encode(publicOrigin+"/card.html#"+token,BarcodeFormat.QR_CODE,320,320,Map.of(EncodeHintType.MARGIN,2));MatrixToImageWriter.writeToStream(matrix,"PNG",out);return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_PNG).body(out.toByteArray());
  }
  @org.springframework.beans.factory.annotation.Value("${app.public-origin:http://localhost:8080}") String publicOrigin;
- @GetMapping("/sales/{id}") Object sale(@PathVariable UUID id,Authentication a){return sales.detail(id,a.getName(),manager(a));}
+ @GetMapping("/sales/{id}") Object sale(@PathVariable UUID id,Authentication a){
+  var detail=sales.detail(id,a.getName(),manager(a));
+  detail.put("exchanges",exchanges.forSale(id));
+  return detail;
+ }
  @PostMapping("/sales/{id}/returns") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasAnyRole('ADMIN','MANAGER')") Object returnSale(@PathVariable UUID id,@Valid @RequestBody MarketRequests.Return r,Authentication a){return sales.returnSale(id,r,a.getName());}
+ @PostMapping("/sales/{id}/exchanges")
+ @ResponseStatus(HttpStatus.CREATED)
+ @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+ Object exchange(@PathVariable UUID id,@Valid @RequestBody MarketRequests.Exchange r,Authentication a){
+  return exchanges.exchange(id,r,a.getName());
+ }
  @GetMapping("/cash") Object cash(Authentication a){return cash.sessions(manager(a)?null:a.getName());}
  @PostMapping("/cash/open") @ResponseStatus(HttpStatus.CREATED) Object open(@Valid @RequestBody MarketRequests.OpenCash r,Authentication a){return Map.of("id",cash.open(r.openingCash(),a.getName()));}
  @PostMapping("/cash/{id}/close") void close(@PathVariable UUID id,@Valid @RequestBody MarketRequests.CloseCash r,Authentication a){cash.close(id,r.countedCash(),a.getName());}

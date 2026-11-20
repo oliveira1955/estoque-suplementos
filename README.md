@@ -9,7 +9,7 @@ Aplicação Java 21 / Spring Boot para reduzir perdas por validade, repor cada v
 - Contagem física, ajustes classificados, sugestão de reposição por demanda/prazo e kits com baixa dos componentes.
 - Venda por leitor em modo teclado, pagamento registrado e estoque compartilhado via SSE.
 - Clientes CPF, pontos por produto/categoria, validade, extrato e cartão digital por link/QR Code.
-- Resgate em desconto, produto ou brinde, limites e margem mínima; estornos e devoluções parciais com rastreabilidade.
+- Resgate em desconto, produto ou brinde, limites e margem mínima; estornos, devoluções parciais e trocas vinculadas à venda original.
 - Indicação premiada, campanhas de pontos com piso de margem e lembretes internos mediante autorização.
 - Caixa por operador, conferência e fechamento, perfis vendedor/gerente/administrador e auditoria.
 - Indicadores de margem, faturamento, perdas, pontos, reposição e frequência de compra.
@@ -57,9 +57,9 @@ ADMIN_PASSWORD e SELLER_PASSWORD só cadastram usuários ausentes; alterar a var
 
 ## Atualização dos dados existentes
 
-Flyway aplica V2 sobre V1 ao iniciar. Os produtos, lotes, custos, vendas, usuários e saldos existentes são preservados. Vendas antigas recebem linhas comerciais e créditos rastreáveis para permitir devoluções. Os pontos anteriores recebem validade de 365 dias a partir da migração; a migração não retroage expiração sobre o histórico.
+Flyway aplica as migrações pendentes ao iniciar. A V2 preserva produtos, lotes, custos, vendas, usuários e saldos existentes e prepara vendas antigas para devoluções. Os pontos anteriores recebem validade de 365 dias a partir da migração. A V3 acrescenta o vínculo entre venda original, devolução e venda de reposição.
 
-Antes de atualizar uma instalação operacional, faça backup com a aplicação parada e valide a restauração. Não edite migrations já aplicadas. A migração V1 → V2 é coberta por teste em H2 e PostgreSQL.
+Antes de atualizar uma instalação operacional, faça backup com a aplicação parada e valide a restauração. Não edite migrations já aplicadas. A atualização de dados da V1 até a versão atual é coberta por teste em H2 e PostgreSQL.
 
 ## Testes
 
@@ -83,9 +83,13 @@ npm ci --ignore-scripts
 CHROME_PATH=/opt/google/chrome/chrome npm run test:e2e
 ```
 
-E2E_URL permite outra origem. A suíte cria dados fictícios e deve rodar somente na instância isolada. O teste percorre kit, scanner, resgate, cartão público, devolução, caixa, relatórios e mobile; simula perda de resposta em venda/devolução e recuperação sem duplicação. JavaScript da aplicação não exige Node para funcionar.
+E2E_URL permite outra origem. A suíte cria dados fictícios e deve rodar somente na instância isolada. O teste percorre kit, scanner, resgate, cartão público, devolução, troca, caixa, relatórios e mobile. Também simula perda de resposta em venda, devolução e troca e recupera o resultado sem duplicar os registros. JavaScript da aplicação não exige Node para funcionar.
 
 O workflow CI está configurado para H2, PostgreSQL e testes de interface. Docker e a execução hospedada no GitHub Actions não foram verificados nesta máquina; os testes locais usam Java, PostgreSQL 16 e Chrome.
+
+## Fluxo de trabalho
+
+Use `develop` para alterações e testes locais. Envie as mudanças para `origin/develop` e promova a versão validada para `main`. O GitHub Actions verifica as duas branches. `main` contém a versão de referência e o repositório não possui deploy público configurado.
 
 ## Base técnica e limites
 

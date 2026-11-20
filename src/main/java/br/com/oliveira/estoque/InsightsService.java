@@ -54,7 +54,23 @@ public class InsightsService {
   long repeat=0,participants=0;
   for(var c:customers){long count=num(c.get("purchases"));if(count>0)participants++;if(count>1)repeat++;var last=c.get("last_purchase");c.put("inactive",last!=null&&toOffset(last).toLocalDate().isBefore(d.today().minusDays(num(d.settings().get("inactive_days")))));c.put("average_interval_days",count>1?BigDecimal.valueOf(java.time.temporal.ChronoUnit.DAYS.between(toOffset(c.get("first_purchase")).toLocalDate(),toOffset(last).toLocalDate())).divide(BigDecimal.valueOf(count-1),1,RoundingMode.HALF_UP):null);}
   var cohorts=d.db.queryForList("SELECT CASE WHEN customer_id IS NULL THEN 'ANONYMOUS' ELSE 'LOYALTY' END AS cohort,COUNT(*) AS purchases,COALESCE(SUM(total-refunded_total),0) AS revenue FROM sales WHERE cancelled_at IS NULL AND total>refunded_total AND created_at>=? AND created_at<? GROUP BY CASE WHEN customer_id IS NULL THEN 'ANONYMOUS' ELSE 'LOYALTY' END",start,end);
-  var result=new LinkedHashMap<String,Object>();result.put("margins",margins);result.put("losses",losses);result.put("point_events",pointEvents);result.put("point_balances",liabilities);result.put("customers",customers);result.put("repeat_customers",repeat);result.put("purchasing_members",participants);result.put("cohorts",cohorts);result.put("inventory",inventory());return result;
+  var result=new LinkedHashMap<String,Object>();result.put("margins",margins);result.put("losses",losses);result.put("point_events",pointEvents);result.put("point_balances",liabilities);result.put("customers",customers);result.put("repeat_customers",repeat);result.put("purchasing_members",participants);result.put("cohorts",cohorts);
+  result.put("period_repeat", repeatPurchases(start, end));
+  result.put("inventory",inventory());return result;
+ }
+
+ private Map<String, Number> repeatPurchases(OffsetDateTime start, OffsetDateTime end){
+  var buyers=d.db.queryForList("""
+   SELECT MIN(s.created_at) AS first_purchase, MAX(s.created_at) AS last_purchase
+   FROM sales s
+   WHERE s.customer_id IS NOT NULL AND s.cancelled_at IS NULL AND s.total>s.refunded_total AND s.created_at<?
+     AND NOT EXISTS (SELECT 1 FROM sale_exchanges e WHERE e.replacement_sale_id=s.id)
+   GROUP BY s.customer_id
+   HAVING MAX(s.created_at)>=?
+   """,end,start);
+  long repeats=buyers.stream().filter(buyer -> toOffset(buyer.get("first_purchase")).toLocalDate()
+      .isBefore(toOffset(buyer.get("last_purchase")).toLocalDate())).count();
+  return Map.of("buyers",buyers.size(),"repeat_buyers",repeats);
  }
  @Transactional(readOnly=true) public List<Map<String,Object>> trace(UUID lot){
   d.row("SELECT id FROM lots WHERE id=?",lot);

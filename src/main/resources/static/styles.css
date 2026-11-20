@@ -2,3 +2,10 @@
 
 .mobile-only{display:none}@media(max-width:700px){.mobile-only{display:inline-block;padding:6px 12px;font-size:11px}}
 .sidebar .nav-caption{margin-top:28px}.sidebar nav{overflow-y:auto;min-height:0;gap:3px}.sidebar nav button{padding:9px 12px}.sidebar-bottom{padding-top:10px}.check-label{display:flex;align-items:center;gap:9px;font-weight:500;line-height:1.5}.check-label input{width:auto;margin:0}.kit-components{max-height:180px;overflow:auto;background:var(--bg);padding:4px 14px;border-radius:10px}.kit-components label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px}.kit-components input{width:75px;margin:0}.qr-image{display:block;width:min(240px,100%);height:auto;margin:20px auto;border-radius:12px}.card-link{overflow-wrap:anywhere;text-align:center;color:var(--green)}.public-card{margin:0 auto;padding:30px 20px;max-width:640px;display:block}.public-card .brand{color:var(--green);margin-bottom:40px}.member-card{background:var(--dark);color:white;text-align:center;padding:30px}.member-card>strong{font-size:60px;display:block;letter-spacing:-3px}.member-card>span{font-size:14px}.member-card>p{font-size:10px;letter-spacing:2px}.member-card .qr-image{width:160px}.public-card .eyebrow{margin-top:30px}dialog:has(.table-wrap){width:min(850px,calc(100% - 30px))}.table-wrap td input{min-width:70px;max-width:90px}.badge+.secondary{margin-left:5px}@media(max-width:700px){.sidebar nav{overflow-x:auto;overflow-y:hidden}.sidebar nav button{padding:9px 12px}.public-card{padding:25px 16px}.info-box button{margin-top:10px}}
+
+#sale-operation,#exchange-products{margin:0;padding:0;border:0;min-width:0}
+#exchange-products{margin-top:12px}
+#exchange-products legend{font-weight:650;margin-bottom:6px}
+#exchange-lines .form-row{align-items:end;margin-bottom:10px}
+#exchange-lines .form-row:only-child button{display:none}
+#exchange-add{margin-bottom:10px}

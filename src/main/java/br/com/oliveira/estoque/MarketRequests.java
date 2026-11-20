@@ -1,5 +1,6 @@
 package br.com.oliveira.estoque;
 
+import br.com.oliveira.estoque.Requests.Line;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -32,6 +33,13 @@ final class MarketRequests {
  record ReturnLine(@NotNull UUID lineId,@Min(1) @Max(1000000) int quantity){}
  record Return(@NotNull UUID requestKey,@NotBlank @Size(min=5,max=160) String reason,boolean restock,
   @NotEmpty @Size(max=100) List<@Valid ReturnLine> items){}
+ record Exchange(
+  @NotNull UUID requestKey,
+  @NotBlank @Size(min=5,max=160) String reason,
+  boolean restock,
+  @NotEmpty @Size(max=100) List<@NotNull @Valid ReturnLine> returnedItems,
+  @NotEmpty @Size(max=100) List<@NotNull @Valid Line> replacementItems,
+  @NotBlank @Pattern(regexp="PIX|CASH|CREDIT|DEBIT") String paymentMethod){}
  record Count(@NotNull UUID lotId,@Min(0) @Max(1000000) int expectedQuantity,@Min(0) @Max(1000000) int countedQuantity,@NotBlank @Size(min=5,max=120) String reason){}
  record OpenCash(@NotNull @DecimalMin("0") @DecimalMax("999999.99") @Digits(integer=6,fraction=2) BigDecimal openingCash){}
  record CloseCash(@NotNull @DecimalMin("0") @DecimalMax("999999.99") @Digits(integer=6,fraction=2) BigDecimal countedCash){}

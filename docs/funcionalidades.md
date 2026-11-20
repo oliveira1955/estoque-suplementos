@@ -9,7 +9,7 @@
 | Nova venda | Leitor de código de barras em modo teclado (código + Enter), cliente opcional, meio de pagamento e uma recompensa. Preço e saldo são conferidos pelo servidor. |
 | Clientes e fidelidade | Cadastro, indicação, conta, extrato, compras, preferências, benefícios utilizados, consentimento para contato e cartão digital/QR. |
 | Programa de fidelidade | Regras gerais, pontuação por categoria, recompensas de desconto/produto/brinde e ativação/pausa. |
-| Vendas | Detalhes e devolução parcial por linha; cancelamento completo. Troca = devolução vinculada + nova venda. |
+| Vendas | Detalhes, devolução parcial por linha, cancelamento e troca com itens de reposição vinculados à venda original. |
 | Caixa | Abertura por operador, movimento por meio de pagamento, conferência, fechamento e diferença. |
 | Relatórios | Receita e margem após benefícios/devoluções, custos, perdas por tipo, pontos emitidos/resgatados/estornados/expirados, saldo atual e frequência de compra. |
 | Campanhas e recompra | Sugestões para produtos parados/próximos da validade, campanhas de pontos com margem mínima e lembretes internos apenas para contatos autorizados. |
@@ -39,6 +39,8 @@ Para receber reembolso completo de uma compra com brinde, o brinde também preci
 
 A API e a interface reutilizam chaves nas tentativas de venda/devolução para evitar duplicação após falhas de conexão. O navegador guarda uma tentativa pendente durante a sessão; reabra a mesma venda para recuperar uma devolução pendente. Não registre uma operação nova se o resultado da anterior ainda estiver incerto.
 
+Em **Vendas → Detalhes → Operação → Troca**, informe os itens devolvidos, os produtos de reposição e o pagamento da reposição. A aplicação revalida estoque e validade antes de confirmar o conjunto. A devolução estorna os pontos e benefícios da venda original e a reposição aplica a regra de pontos vigente para o mesmo cliente. Se qualquer etapa falhar, nenhuma alteração da troca fica gravada. O histórico mostra o reembolso, o valor da reposição e a diferença. Uma nova tentativa com a mesma chave recupera o resultado já confirmado.
+
 ## Kits e compras sugeridas
 
 Kits contêm produtos simples e não recebem lotes próprios. A disponibilidade é o menor saldo de componente dividido pela quantidade necessária. Não há kit dentro de kit. Cada venda registra a composição e os lotes utilizados; mudar a composição futura não modifica uma devolução antiga.
@@ -60,3 +62,5 @@ Dinheiro exige caixa aberto do operador. Pix e cartões podem ser registrados se
 Margem bruta inclui desconto, preço promocional, custo dos lotes e produtos/brindes resgatados. Não inclui frete, taxas, impostos, comissão ou despesas fixas. Não é lucro líquido. Relatórios por período de venda refletem suas devoluções posteriores na data original; perdas e movimentos de pontos têm seus próprios períodos de evento. Saldo de pontos e estoque são posições atuais. Frequência/inatividade usam o histórico completo.
 
 Os relatórios descrevem compras identificadas e anônimas sem atribuir causalidade ao programa de fidelidade. Não estimam retorno financeiro automático dos pontos.
+
+A taxa de recompra usa os clientes identificados que fizeram uma compra válida no período e que já haviam comprado em outro dia até o fim do intervalo. Compras integralmente devolvidas e vendas de reposição vinculadas ficam fora dessa taxa. O detalhamento de frequência e inatividade mantém o histórico completo.

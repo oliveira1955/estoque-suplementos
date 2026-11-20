@@ -21,8 +21,9 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles("test")
 class MarketIntegrationTest {
  @Autowired StoreData d;@Autowired StockService stock;@Autowired SalesService sales;@Autowired LoyaltyService loyalty;@Autowired CatalogService catalog;@Autowired CashService cash;@Autowired InsightsService insights;@Autowired MockMvc mvc;
+ @Autowired ExchangeService exchanges;
  @BeforeEach void clear(){
-  for(String table:List.of("cash_transactions","return_lines","returns","point_spends","redemptions","loyalty_entries","point_grants","referral_awards","movements","sale_items","sale_lines","sales","customers","cash_sessions","campaigns","rewards","kit_items","lots","products","suppliers","category_rules","audit_log"))d.db.update("DELETE FROM "+table);
+  for(String table:List.of("sale_exchanges","cash_transactions","return_lines","returns","point_spends","redemptions","loyalty_entries","point_grants","referral_awards","movements","sale_items","sale_lines","sales","customers","cash_sessions","campaigns","rewards","kit_items","lots","products","suppliers","category_rules","audit_log"))d.db.update("DELETE FROM "+table);
   d.db.update("UPDATE shop_settings SET points_rate=1,points_valid_days=365,expiry_notice_days=30,alert_days='90,60,30',allow_promo_points=TRUE,stack_promotions=FALSE,points_basis='NET',max_discount_pct=20,min_margin_pct=0,referral_points=0,referral_min_purchase=50,review_days=7,inactive_days=60 WHERE id=1");
  }
  UUID product(String name,String price,int qty,String cost){UUID id=stock.createProduct(new Requests.Product(UUID.randomUUID().toString(),name,"Marca","900g chocolate",new BigDecimal(price),2));if(qty>0)stock.receive(new Requests.Receipt(id,UUID.randomUUID().toString(),d.today().plusDays(120),new BigDecimal(cost),qty),"admin");return id;}
@@ -35,6 +36,69 @@ class MarketIntegrationTest {
  UUID line(UUID sale,boolean gift){return (UUID)d.row("SELECT id FROM sale_lines WHERE sale_id=? AND is_reward=?",sale,gift).get("id");}
  MarketRequests.Return ret(UUID line,int qty,boolean restock){return new MarketRequests.Return(UUID.randomUUID(),"Devolução teste",restock,List.of(new MarketRequests.ReturnLine(line,qty)));}
  MarketRequests.Details details(String kind,List<MarketRequests.Component> components,String barcode,BigDecimal rate,BigDecimal promo,UUID supplier){return new MarketRequests.Details("Proteínas","Chocolate","900g","Pó",barcode,supplier,7,rate,promo,kind,true,components);}
+ @Test void exchangeLinksBothSalesAndReplaysWithoutDuplicatingStockPointsOrCash() {
+  UUID originalProduct=product("Chocolate","100",2,"40"), replacement=product("Baunilha","120",2,"40"), c=customer();
+  cash.open(new BigDecimal("50"),"admin");
+  UUID sale=(UUID)sales.sell(new Requests.Sale(UUID.randomUUID(),c,"CASH",List.of(new Requests.Line(originalProduct,1))),"admin").get("id");
+  var request=new MarketRequests.Exchange(UUID.randomUUID(),"Troca lacrada",true,
+      List.of(new MarketRequests.ReturnLine(line(sale,false),1)),List.of(new Requests.Line(replacement,1)),"CASH");
+
+  var result=exchanges.exchange(sale,request,"admin");
+  assertThat(exchanges.exchange(sale,request,"admin")).isEqualTo(result);
+  assertThat(result.get("original_sale_id")).isEqualTo(sale);
+  assertThat(dec(result.get("difference"))).isEqualByComparingTo("20.00");
+  assertThat(exchanges.forSale((UUID)result.get("replacement_sale_id"))).containsExactly(result);
+  assertThat(stock(originalProduct)).isEqualTo(2);
+  assertThat(stock(replacement)).isEqualTo(1);
+  assertThat(points(c)).isEqualTo(120);
+  assertThat(dec(d.row("SELECT SUM(amount) AS total FROM cash_transactions").get("total"))).isEqualByComparingTo("120.00");
+  assertThat(insights.reports(d.today(),d.today()).get("period_repeat")).isEqualTo(Map.of("buyers",0,"repeat_buyers",0L));
+
+  var conflict=new MarketRequests.Exchange(request.requestKey(),"Outro motivo",true,
+      request.returnedItems(),request.replacementItems(),"CASH");
+  assertThatThrownBy(()->exchanges.exchange(sale,conflict,"admin")).isInstanceOf(BusinessException.class);
+ }
+
+ @Test void exchangeWithoutValidReplacementRollsBackReturn() {
+  UUID original=product("Whey","100",2,"40"), replacement=product("Sem estoque","120",0,"0"), c=customer();
+  UUID sale=sell(original,1,c,null);
+  var request=new MarketRequests.Exchange(UUID.randomUUID(),"Troca solicitada",true,
+      List.of(new MarketRequests.ReturnLine(line(sale,false),1)),List.of(new Requests.Line(replacement,1)),"PIX");
+
+  assertThatThrownBy(()->exchanges.exchange(sale,request,"admin")).isInstanceOf(BusinessException.class);
+  assertThat(stock(original)).isEqualTo(1);
+  assertThat(points(c)).isEqualTo(100);
+  assertThat(sales.detail(sale,"admin",true).get("returns")).isEqualTo(List.of());
+  assertThat(exchanges.forSale(sale)).isEmpty();
+ }
+
+ @Test void repeatPurchaseUsesTheSelectedPeriodAndDistinctDays() {
+  UUID product=product("Whey","100",20,"40"), repeat=customer(), sameDay=customer2(null,false);
+  UUID yesterday=sell(product,1,repeat,null);
+  d.db.update("UPDATE sales SET created_at=? WHERE id=?",d.now().minusDays(1),yesterday);
+  sell(product,1,repeat,null);
+  sell(product,1,sameDay,null);
+  sell(product,1,sameDay,null);
+  sell(product,1,null,null);
+  UUID cancelledCustomer=stock.customer(new Requests.Customer("Compra cancelada","12345678909"));
+  UUID cancelled=sell(product,1,cancelledCustomer,null);
+  sales.cancel(cancelled,"admin");
+
+  assertThat(insights.reports(d.today(),d.today()).get("period_repeat"))
+      .isEqualTo(Map.of("buyers",2,"repeat_buyers",1L));
+  assertThat(insights.reports(d.today().minusDays(1),d.today().minusDays(1)).get("period_repeat"))
+      .isEqualTo(Map.of("buyers",1,"repeat_buyers",0L));
+ }
+
+ @Test void sellersCannotExchangeSales() throws Exception {
+  mvc.perform(post("/api/sales/"+UUID.randomUUID()+"/exchanges")
+      .with(user("vendedor").roles("SELLER")).with(csrf()).contentType("application/json")
+      .content("""
+       {"requestKey":"%s","reason":"Troca teste","restock":true,"returnedItems":[{"lineId":"%s","quantity":1}],
+        "replacementItems":[{"productId":"%s","quantity":1}],"paymentMethod":"PIX"}
+       """.formatted(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID())))
+      .andExpect(status().isForbidden());
+ }
  @Test void kitConsumesEveryComponentAndSharesStockWithIndividualSale(){UUID whey=product("Whey","100",4,"30"),creatine=product("Creatina","50",2,"20"),kit=product("Kit","140",0,"0");catalog.details(kit,details("KIT",List.of(new MarketRequests.Component(whey,1),new MarketRequests.Component(creatine,1)),"KIT123",null,null,null),"admin");assertThat(stock(kit)).isEqualTo(2);UUID sale=sell(kit,2,null,null);assertThat(stock(whey)).isEqualTo(2);assertThat(stock(creatine)).isZero();assertThatThrownBy(()->sell(kit,1,null,null)).isInstanceOf(BusinessException.class);sales.returnSale(sale,ret(line(sale,false),1,true),"admin");assertThat(stock(whey)).isEqualTo(3);assertThat(stock(creatine)).isEqualTo(1);}
  @Test void kitAndLooseProductsCannotAllocateTheSameUnitsTwice(){UUID p=product("Whey","100",1,"40"),kit=product("Kit","90",0,"0");catalog.details(kit,details("KIT",List.of(new MarketRequests.Component(p,1)),null,null,null,null),"admin");var req=new Requests.Sale(UUID.randomUUID(),null,"PIX",List.of(new Requests.Line(kit,1),new Requests.Line(p,1)));assertThatThrownBy(()->sales.sell(req,"vendedor")).isInstanceOf(BusinessException.class);assertThat(stock(p)).isEqualTo(1);assertThat(d.db.queryForObject("SELECT COUNT(*) FROM sales",Integer.class)).isZero();}
  @Test void noNestedKitsOrConversionOfStockedProduct(){UUID p=product("Whey","100",1,"40"),k=product("Kit","90",0,"0"),k2=product("Kit 2","90",0,"0");catalog.details(k,details("KIT",List.of(new MarketRequests.Component(p,1)),null,null,null,null),"admin");assertThatThrownBy(()->catalog.details(k2,details("KIT",List.of(new MarketRequests.Component(k,1)),null,null,null,null),"admin")).isInstanceOf(BusinessException.class);assertThatThrownBy(()->catalog.details(p,details("KIT",List.of(new MarketRequests.Component(k2,1)),null,null,null,null),"admin")).isInstanceOf(BusinessException.class);}

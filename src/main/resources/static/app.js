@@ -150,7 +150,7 @@ let modalSubmit;
 function openModal(title,fields,onSubmit){$('#modal-title').textContent=title;$('#modal-fields').innerHTML=fields;$('#modal-error').textContent='';modalSubmit=onSubmit;$('#modal').showModal();}
 function closeModal(){if(!$('#modal-save').disabled)$('#modal').close();}
 $('#close-modal').onclick=closeModal;$('#cancel-modal').onclick=closeModal;
-$('#modal-form').addEventListener('submit',async e=>{e.preventDefault();$('#modal-save').disabled=true;$('#modal-error').textContent='';try{await modalSubmit(Object.fromEntries(new FormData(e.target)));$('#modal').close();toast('Salvo com sucesso.');await render();}catch(error){$('#modal-error').textContent=error.message;}finally{$('#modal-save').disabled=false;}});
+$('#modal-form').addEventListener('submit',async e=>{e.preventDefault();$('#modal-save').disabled=true;$('#modal-error').textContent='';try{const message=await modalSubmit(Object.fromEntries(new FormData(e.target)));$('#modal').close();toast(typeof message==='string'?message:'Salvo com sucesso.');await render();}catch(error){$('#modal-error').textContent=error.message;}finally{$('#modal-save').disabled=false;}});
 async function action(name){
  if(name.startsWith('market-'))return marketAction(name);
  if(pendingSale && name==='customer')return toast('Confirme a venda pendente antes de cadastrar outro cliente.');

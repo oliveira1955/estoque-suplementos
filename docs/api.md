@@ -80,8 +80,9 @@ ADMIN e MANAGER podem gerenciar operação; somente ADMIN cria acessos. `MANAGER
 | POST /api/customers/{id}/card?rotate=false | Autenticado | Criar/obter token; rotate=true invalida anterior |
 | GET /api/public/cards/{token} | Portador do link | Saldo/extrato/recompensas públicos, sem dados pessoais completos |
 | GET /api/public/cards/{token}/qr | Portador do link | PNG do QR Code para PUBLIC_ORIGIN/card.html#token |
-| GET /api/sales/{id} | Gestão ou vendedor da venda | Linhas e devoluções, custos só para gestão |
+| GET /api/sales/{id} | Gestão ou vendedor da venda | Linhas, devoluções e trocas vinculadas, custos só para gestão |
 | POST /api/sales/{id}/returns | Gestão | Devolução parcial idempotente |
+| POST /api/sales/{id}/exchanges | Gestão | Troca idempotente com devolução e reposição na mesma transação |
 | GET /api/cash | Autenticado | Próprios caixas; gestão lista todos |
 | POST /api/cash/open | Autenticado | Abrir caixa do operador |
 | POST /api/cash/{id}/close | Responsável do caixa | Conferir e encerrar |
@@ -119,6 +120,15 @@ PRODUCT/GIFT exigem productId; desconto exige discountValue. Benefícios são sn
 // POST /api/sales/{id}/returns
 {"requestKey":"UUID_UNICO_DA_TENTATIVA","reason":"Cliente devolveu produto lacrado","restock":true,"items":[{"lineId":"UUID_DA_LINHA_COMERCIAL","quantity":1}]}
 ```
+
+```json
+// POST /api/sales/{id}/exchanges
+{"requestKey":"UUID_UNICO_DA_TENTATIVA","reason":"Cliente pediu outro sabor","restock":true,"returnedItems":[{"lineId":"UUID_DA_LINHA_COMERCIAL","quantity":1}],"replacementItems":[{"productId":"UUID_DA_VARIACAO","quantity":1}],"paymentMethod":"PIX"}
+```
+
+A troca retorna `original_sale_id`, `return_id`, `replacement_sale_id`, `refund`, `replacement_total` e `difference`. A diferença é o valor da reposição menos o reembolso. Reenvie a mesma chave e o mesmo conteúdo para recuperar a operação confirmada após uma falha de rede.
+
+Em relatórios, `period_repeat` traz `buyers` e `repeat_buyers` para o período selecionado. Os campos anteriores de frequência ainda representam o histórico completo.
 
 ```json
 // POST /api/inventory/count

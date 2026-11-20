@@ -31,3 +31,10 @@ JavaScript passou em `node --check`. Servidor e PostgreSQL temporários foram en
 ## Limites da verificação
 
 Docker/Compose e a execução no GitHub Actions estão configurados, mas não foram executados nesta máquina. Não houve implantação pública, teste de carga, homologação com os donos, revisão jurídica ou integração de emissão fiscal/pagamentos/mensagens. QR Code externo exige PUBLIC_ORIGIN e aplicação acessível por HTTPS.
+
+## Verificação da V3 — 20/11/2026
+
+- 45 testes passaram em H2 e os mesmos 45 passaram em PostgreSQL 16.15, incluindo a migração de dados existentes até a V3.
+- A troca preservou o vínculo entre as duas vendas e a devolução. Repetição da requisição devolveu o resultado original. Falta de reposição deixou os saldos da venda original, estoque e pontos intactos.
+- O Chrome validou a troca com dois produtos de reposição, a recuperação após perda de resposta, o histórico e os indicadores de recompra e ruptura. A suíte também validou o fluxo de venda, cartão, devolução e caixa em banco isolado.
+- A taxa de recompra excluiu devoluções integrais, reposições de troca e compras anônimas. Compras repetidas no mesmo dia não contaram como recompra.
