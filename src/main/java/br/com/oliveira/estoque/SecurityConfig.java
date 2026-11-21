@@ -36,7 +36,7 @@ class SecurityConfig {
  }
  @Bean SecurityFilterChain security(HttpSecurity http) throws Exception {
   return http.authorizeHttpRequests(auth -> auth
-   .requestMatchers("/", "/index.html", "/app.js", "/market.js", "/styles.css", "/api/csrf", "/actuator/health", "/card.html", "/card.js", "/api/public/cards/**").permitAll()
+   .requestMatchers("/", "/index.html", "/favicon.ico", "/app.js", "/market.js", "/styles.css", "/api/csrf", "/actuator/health", "/card.html", "/card.js", "/api/public/cards/**").permitAll()
    .anyRequest().authenticated())
    .formLogin(form -> form.loginProcessingUrl("/api/login")
     .successHandler((req,res,a) -> { res.setContentType("application/json"); res.getWriter().write("{\"ok\":true}"); })
