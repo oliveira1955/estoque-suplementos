@@ -39,3 +39,5 @@ data/
 playwright-report/
 test-results/
 node_modules/
+.vercel
+.env*

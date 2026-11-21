@@ -113,3 +113,7 @@ Use `develop` para alterações e testes locais. Envie as mudanças para `origin
 Java 21, Spring Boot 4.0.9, Spring Security (sessão/CSRF/BCrypt), JDBC, PostgreSQL, Flyway, BigDecimal/NUMERIC, SSE, ZXing para QR e interface HTML/CSS/JS na mesma origem. Veja [arquitetura](docs/arquitetura.md), [API](docs/api.md), [validação](docs/validacao.md) e [próximas etapas](docs/proximas-etapas.md).
 
 Esta versão atende a uma loja e uma instância da aplicação. Não integra emissão fiscal nem cobrança/estorno em operadoras, e não envia mensagens externas. A implantação operacional ainda exige homologação com os donos, HTTPS, backups, gestão de senhas e preparação dos dados pessoais.
+
+### Demonstração na Vercel
+
+Importe o repositório como um projeto Container, com `main` como branch de produção. Conecte um PostgreSQL Neon dedicado à demonstração no ambiente Production. Defina `SPRING_PROFILES_ACTIVE=prod,demo`, `PUBLIC_ORIGIN` com o domínio HTTPS e os segredos `ADMIN_PASSWORD`, `SELLER_PASSWORD` e `DEMO_MANAGER_PASSWORD`. O perfil de demonstração usa as variáveis PostgreSQL que a integração injeta. Sessões e dados persistem no banco, e a interface consulta o estoque a cada 12 segundos nesse ambiente. A branch `develop` continua disponível para testes locais.

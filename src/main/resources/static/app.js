@@ -8,7 +8,7 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-$
 let pendingSale = null;
 let marketRewards = [], selectedReward = '';
 let selectedCustomer = '', selectedPayment = 'PIX', productQuery = '', posQuery = '';
-let csrf, me, stream, page = 'dashboard', products = [], customers = [], cart = new Map(), requestKey = crypto.randomUUID();
+let csrf, me, stream, stockInterval, page = 'dashboard', products = [], customers = [], cart = new Map(), requestKey = crypto.randomUUID();
 let period = 'month', customFrom, customTo, dashboardData, renderVersion = 0, busy = false, refreshTimer;
 const titles = {dashboard:'Visão geral',pos:'Nova venda',products:'Produtos e estoque',sales:'Vendas',customers:'Clientes e fidelidade',movements:'Movimentações',users:'Acessos',profile:'Meu perfil'};
 async function token() { csrf = await (await fetch('/api/csrf')).json(); }
@@ -27,7 +27,7 @@ async function api(path, options = {}) {
 }
 let toastTimer;
 function toast(message) {$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,6000);}
-function showLogin() {if(stream)stream.close();$('#app').hidden=true;$('#login-screen').hidden=false;me=null;}
+function showLogin() {if(stream)stream.close();clearInterval(stockInterval);$('#app').hidden=true;$('#login-screen').hidden=false;me=null;}
 async function start() {
  await token();
  try{me=await api('/me');}catch{return;}
@@ -50,7 +50,14 @@ $('#login-form').addEventListener('submit',async e=>{
 async function logout(){try{await api('/logout',{method:'POST'});cart.clear();showLogin();await token();}catch(e){toast(e.message);}}
 $('#logout').addEventListener('click',logout);$('#logout-mobile').addEventListener('click',logout);
 function connect() {
- if(stream)stream.close();stream=new EventSource('/api/events');
+ if(stream)stream.close();
+ clearInterval(stockInterval);
+ if(me.stock_polling){
+  $('#connection').textContent='Estoque atualizado periodicamente';
+  stockInterval=setInterval(scheduleRefresh,12000);
+  return;
+ }
+ stream=new EventSource('/api/events');
  stream.addEventListener('ready',()=>{$('#connection').textContent='Estoque conectado';scheduleRefresh();});
  stream.addEventListener('stock',scheduleRefresh);
  stream.onerror=()=>{$('#connection').textContent='Reconectando estoque…';};

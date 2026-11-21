@@ -6,13 +6,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
-@Profile("dev")
+@Profile({"dev", "demo"})
 @ConditionalOnProperty(name = "app.demo-data", havingValue = "true")
 class DemoData {
  private static final String ADMIN = "admin";
@@ -26,12 +27,15 @@ class DemoData {
  private final StockService stock;
  private final CatalogService catalog;
  private final StaffService staff;
+ private final String managerPassword;
 
- DemoData(StoreData data, StockService stock, CatalogService catalog, StaffService staff) {
+ DemoData(StoreData data, StockService stock, CatalogService catalog, StaffService staff,
+          @Value("${app.demo-manager-password:gerente-demo-2026}") String managerPassword) {
   this.data = data;
   this.stock = stock;
   this.catalog = catalog;
   this.staff = staff;
+  this.managerPassword = managerPassword;
  }
 
  @Transactional
@@ -42,6 +46,9 @@ class DemoData {
    Boolean.class, VERSION));
   if (loaded) return;
 
+  if (managerPassword.length() < 12 || staff.profile(SELLER).role().equals("ADMIN")) {
+   throw new IllegalStateException("Configure os acessos de gerente e vendedor da demonstração.");
+  }
   seedStaff();
   UUID supplier = catalog.supplier(new MarketRequests.Supplier("Distribuidora Horizonte · Demo", 7), ADMIN);
   UUID accessorySupplier = catalog.supplier(new MarketRequests.Supplier("Atacado Estação · Demo", 12), ADMIN);
@@ -70,7 +77,7 @@ class DemoData {
  private void seedStaff() {
   staff.addProfile(ADMIN, "Marina Nogueira", "marina@essencial.example", "Administração da loja", "marina.jpg");
   staff.addProfile(SELLER, "Bianca Torres", "bianca@essencial.example", "Atendimento e vendas", "bianca.jpg");
-  staff.create(new Requests.User(MANAGER, "gerente-demo-2026", "MANAGER",
+  staff.create(new Requests.User(MANAGER, managerPassword, "MANAGER",
    "Rafael Monteiro", "rafael@essencial.example", "Operações e estoque"));
   data.db.update("UPDATE staff_profiles SET avatar=? WHERE username=?", "rafael.jpg", MANAGER);
  }

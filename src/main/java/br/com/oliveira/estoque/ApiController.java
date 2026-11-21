@@ -24,8 +24,8 @@ class ApiController {
   this.stock=stock;this.events=events;this.staff=staff;this.profile=profile;this.data=data;
  }
  @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token) {return Map.of("token",token.getToken(),"headerName",token.getHeaderName());}
- @GetMapping("/me") Map<String,Object> me(Authentication auth) {
-  return Map.of("username",auth.getName(),"admin",isAdmin(auth),"owner",auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_ADMIN")),"points_per_real",data.settings().get("points_rate"),"development",profile.contains("dev"),"profile",staff.profile(auth.getName()));
+ @GetMapping("/me") Map<String,Object> me(Authentication auth, @Value("${app.stock-polling:false}") boolean stockPolling) {
+  return Map.of("username",auth.getName(),"admin",isAdmin(auth),"owner",auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_ADMIN")),"points_per_real",data.settings().get("points_rate"),"development",profile.contains("dev"),"profile",staff.profile(auth.getName()),"stock_polling",stockPolling);
  }
  boolean isAdmin(Authentication auth) {return auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")||a.getAuthority().equals("ROLE_MANAGER"));}
  @GetMapping("/products") Object products() {return stock.products();}
