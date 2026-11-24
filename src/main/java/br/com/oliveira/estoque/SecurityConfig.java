@@ -1,5 +1,6 @@
 package br.com.oliveira.estoque;
 
+import java.nio.charset.StandardCharsets;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,7 +41,12 @@ class SecurityConfig {
    .anyRequest().authenticated())
    .formLogin(form -> form.loginProcessingUrl("/api/login")
     .successHandler((req,res,a) -> { res.setContentType("application/json"); res.getWriter().write("{\"ok\":true}"); })
-    .failureHandler((req,res,e) -> {res.setStatus(401);res.setContentType("application/json");res.getWriter().write("{\"message\":\"Usuário ou senha inválidos.\"}");}))
+    .failureHandler((req,res,e) -> {
+     res.setStatus(401);
+     res.setContentType("application/json");
+     res.setCharacterEncoding(StandardCharsets.UTF_8.name());
+     res.getWriter().write("{\"message\":\"Usuário ou senha inválidos.\"}");
+    }))
    .logout(logout -> logout.logoutUrl("/api/logout").logoutSuccessHandler((req,res,a) -> res.setStatus(204)))
    .exceptionHandling(e -> e.authenticationEntryPoint((req,res,x) -> res.sendError(401))
     .accessDeniedHandler((req,res,x) -> res.sendError(403)))

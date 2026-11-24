@@ -125,6 +125,9 @@ class StockIntegrationTest {
  }
  @Test void authenticatedLoginUsesCsrfAndAcceptsConfiguredCredentials() throws Exception {
   mvc.perform(post("/api/login").with(csrf()).param("username","admin").param("password","admin-test-password")).andExpect(status().isOk());
-  mvc.perform(post("/api/login").with(csrf()).param("username","admin").param("password","wrong")).andExpect(status().isUnauthorized());
+  mvc.perform(post("/api/login").with(csrf()).param("username","admin").param("password","wrong"))
+   .andExpect(status().isUnauthorized())
+   .andExpect(content().encoding("UTF-8"))
+   .andExpect(jsonPath("$.message").value("Usuário ou senha inválidos."));
  }
 }
